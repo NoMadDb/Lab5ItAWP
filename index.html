@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Расчет рабочего времени и гонорара сотрудников</title>
+</head>
+<body>
+    <h2>Анкета сотрудников (почасовая оплата)</h2>
+    <form id="employeeForm" onsubmit="calculateAll(event)">
+        <div id="employeesContainer">
+            <div class="employee-entry" data-index="0">
+                <h3>Сотрудник 1</h3>
+                <label>Фамилия: <input type="text" name="lastName" required></label><br>
+                <label>Оплата за час (руб): <input type="number" name="hourlyRate" step="0.01" required></label><br>
+                <label>Дата начала работы: <input type="date" name="startDate" required></label><br>
+                <label>Дата окончания: <input type="date" name="endDate" required></label><br>
+                <hr>
+            </div>
+        </div>
+        <button type="button" onclick="addEmployee()">+ Добавить сотрудника</button>
+        <button type="submit">Рассчитать</button>
+    </form>
+
+    <h2>Результаты расчета</h2>
+    <div id="results"></div>
+
+    <script>
+        let employeeCount = 1;
+
+        function addEmployee() {
+            employeeCount++;
+            const container = document.getElementById('employeesContainer');
+            const newEntry = document.createElement('div');
+            newEntry.className = 'employee-entry';
+            newEntry.setAttribute('data-index', employeeCount - 1);
+            newEntry.innerHTML = `
+                <h3>Сотрудник ${employeeCount}</h3>
+                <label>Фамилия: <input type="text" name="lastName" required></label><br>
+                <label>Оплата за час (руб): <input type="number" name="hourlyRate" step="0.01" required></label><br>
+                <label>Дата начала работы: <input type="date" name="startDate" required></label><br>
+                <label>Дата окончания: <input type="date" name="endDate" required></label><br>
+                <hr>
+            `;
+            container.appendChild(newEntry);
+        }
+
+        function parseDate(dateString) {
+            const [year, month, day] = dateString.split('-');
+            return new Date(year, month - 1, day);
+        }
+
+        function isWeekend(date) {
+            const day = date.getDay();
+            return day === 0 || day === 6;
+        }
+
+        function countWorkingDays(startDate, endDate) {
+            let current = new Date(startDate);
+            const end = new Date(endDate);
+            let workingDays = 0;
+            while (current <= end) {
+                if (!isWeekend(current)) {
+                    workingDays++;
+                }
+                current.setDate(current.getDate() + 1);
+            }
+            return workingDays;
+        }
+
+        function countWeekendDays(startDate, endDate) {
+            let current = new Date(startDate);
+            const end = new Date(endDate);
+            let weekendDays = 0;
+            while (current <= end) {
+                if (isWeekend(current)) {
+                    weekendDays++;
+                }
+                current.setDate(current.getDate() + 1);
+            }
+            return weekendDays;
+        }
+
+        function calculateFee(hourlyRate, workingDays) {
+            const hoursPerDay = 8;
+            return hourlyRate * hoursPerDay * workingDays;
+        }
+
+        function calculateAll(event) {
+            event.preventDefault();
+
+            const employeeEntries = document.querySelectorAll('#employeesContainer .employee-entry');
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '';
+
+            if (employeeEntries.length === 0) {
+                resultsDiv.innerHTML = '<p>Нет данных о сотрудниках.</p>';
+                return;
+            }
+
+            let globalOutput = '';
+
+            for (let i = 0; i < employeeEntries.length; i++) {
+                const entry = employeeEntries[i];
+                const lastNameInput = entry.querySelector('input[name="lastName"]');
+                const hourlyRateInput = entry.querySelector('input[name="hourlyRate"]');
+                const startDateInput = entry.querySelector('input[name="startDate"]');
+                const endDateInput = entry.querySelector('input[name="endDate"]');
+
+                const lastName = lastNameInput ? lastNameInput.value.trim() : '';
+                const hourlyRate = hourlyRateInput ? parseFloat(hourlyRateInput.value) : 0;
+                const startDateStr = startDateInput ? startDateInput.value : '';
+                const endDateStr = endDateInput ? endDateInput.value : '';
+
+                if (!lastName || isNaN(hourlyRate) || !startDateStr || !endDateStr) {
+                    globalOutput += `<p style="color: red;">Сотрудник ${i+1}: Заполните все поля корректно (фамилия, ставка, даты).</p>`;
+                    continue;
+                }
+
+                const startDate = parseDate(startDateStr);
+                const endDate = parseDate(endDateStr);
+
+                if (startDate > endDate) {
+                    globalOutput += `<p style="color: red;">Сотрудник ${lastName}: Дата начала не может быть позже даты окончания.</p>`;
+                    continue;
+                }
+
+                const workingDays = countWorkingDays(startDate, endDate);
+                const weekendDays = countWeekendDays(startDate, endDate);
+                const totalFee = calculateFee(hourlyRate, workingDays);
+
+                globalOutput += `
+                    <div style="border: 1px solid #ccc; margin-bottom: 15px; padding: 10px;">
+                        <h3>Сотрудник: ${lastName}</h3>
+                        <p><strong>Количество рабочих дней:</strong> ${workingDays}</p>
+                        <p><strong>Количество выходных дней между ${startDateStr} и ${endDateStr}:</strong> ${weekendDays}</p>
+                        <p><strong>Размер гонорара (8 часов/день):</strong> ${totalFee.toFixed(2)} руб.</p>
+                    </div>
+                `;
+            }
+
+            if (globalOutput === '') {
+                resultsDiv.innerHTML = '<p>Нет корректных данных для отображения.</p>';
+            } else {
+                resultsDiv.innerHTML = globalOutput;
+            }
+        }
+    </script>
+</body>
+</html>
